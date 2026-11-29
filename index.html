@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f4e8c">
-<title>GMAP-CRT 毎日10問</title>
+<title>GMAP-CRT 毎日12問</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -48,13 +48,21 @@ main{max-width:640px;margin:0 auto;padding:16px}
 </style>
 </head>
 <body>
-<header><h1>GMAP-CRT 毎日10問</h1><button id="toggle">問題一覧</button></header>
+<header><h1>GMAP-CRT 毎日12問</h1><button id="toggle">問題一覧</button></header>
 <main id="app"></main>
 <script src="questions.js"></script>
 <script>
-const KEY = "gmapcrt.v2";
+const KEY = "gmapcrt.v3";
 let store = {};
-try { store = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+try {
+  const saved = localStorage.getItem(KEY);
+  if (saved) store = JSON.parse(saved);
+  else {
+    // 1日10問版の記録を引き継ぐ(各日の後ろに2問追加したので番号がずれる)
+    const old = JSON.parse(localStorage.getItem("gmapcrt.v2") || "{}");
+    Object.keys(old).forEach(i => { store[Math.floor(i / 10) * 12 + (i % 10)] = old[i]; });
+  }
+} catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 
 const pad = n => String(n).padStart(2, "0");
@@ -161,7 +169,7 @@ function setView(v) {
   toggle.textContent = v === "q" ? "問題一覧" : "問題に戻る";
   v === "q" ? renderQ() : renderList();
   window.scrollTo(0, 0);
-  // 一覧は330問あるので、今日の位置まで移動する
+  // 一覧は問題数が多いので、今日の位置まで移動する
   const today = v === "list" && filter === "all" && document.getElementById("today");
   if (today) window.scrollTo(0, today.offsetTop - 60);
 }
