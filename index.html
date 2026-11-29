@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f4e8c">
-<title>GMAP-CRT 毎日1問</title>
+<title>GMAP-CRT 毎日10問</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -40,6 +40,7 @@ main{max-width:640px;margin:0 auto;padding:16px}
 .row .t{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
 .row .s{width:24px;text-align:center}
 .row.future{opacity:.5}
+.list .day{padding:12px 4px 4px;font-weight:700;font-size:14px;color:var(--accent)}
 .filter{display:flex;gap:8px;margin-bottom:12px}
 .filter button{flex:1;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px}
 .filter button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -47,11 +48,11 @@ main{max-width:640px;margin:0 auto;padding:16px}
 </style>
 </head>
 <body>
-<header><h1>GMAP-CRT 毎日1問</h1><button id="toggle">問題一覧</button></header>
+<header><h1>GMAP-CRT 毎日10問</h1><button id="toggle">問題一覧</button></header>
 <main id="app"></main>
 <script src="questions.js"></script>
 <script>
-const KEY = "gmapcrt.v1";
+const KEY = "gmapcrt.v2";
 let store = {};
 try { store = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
@@ -60,7 +61,10 @@ const pad = n => String(n).padStart(2, "0");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const base = new Date(START_DATE + "T00:00:00");
 const dateOf = i => { const d = new Date(base); d.setDate(d.getDate() + i); return d; };
-const label = i => { const d = dateOf(i); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const label = day => { const d = dateOf(day); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const DAYS = Math.ceil(QUESTIONS.length / PER_DAY);
+const dayOf = i => Math.floor(i / PER_DAY);
+const dayRange = day => QUESTIONS.map((_, i) => i).slice(day * PER_DAY, (day + 1) * PER_DAY);
 const todayIdx = () => {
   const t = new Date(); t.setHours(0, 0, 0, 0);
   return Math.round((t - base) / 86400000);
@@ -68,7 +72,14 @@ const todayIdx = () => {
 const clamp = i => Math.max(0, Math.min(QUESTIONS.length - 1, i));
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
-let view = "q", cur = clamp(todayIdx()), filter = "all";
+// 開いたときは、今日の分の最初の未回答問題を表示する
+const startIdx = () => {
+  const list = dayRange(Math.max(0, Math.min(DAYS - 1, todayIdx())));
+  const todo = list.find(i => !store[i]);
+  return todo === undefined ? list[0] : todo;
+};
+
+let view = "q", cur = startIdx(), filter = "all";
 const app = document.getElementById("app");
 const toggle = document.getElementById("toggle");
 
@@ -81,12 +92,15 @@ function stats() {
 function renderQ() {
   const q = QUESTIONS[cur], rec = store[cur], s = stats();
   const t = todayIdx();
-  const tn = t < 0 ? `開始まであと${-t}日` : t >= QUESTIONS.length ? "全日程終了(復習モード)" : (cur === t ? "今日の問題" : "");
+  const day = dayOf(cur);
+  const tn = t < 0 ? `開始まであと${-t}日` : t >= DAYS ? "全日程終了(復習モード)" : (day === t ? "今日の問題" : "");
+  const dayDone = dayRange(day).filter(i => store[i]).length;
   let h = `<div class="stats">
+    <div class="stat"><b>${dayDone}/${dayRange(day).length}</b>${day === t ? "今日" : label(day)}の回答</div>
     <div class="stat"><b>${s.done}/${QUESTIONS.length}</b>回答済み</div>
     <div class="stat"><b>${s.done ? Math.round(s.ok / s.done * 100) : 0}%</b>正答率</div>
     <div class="stat"><b>${s.ng}</b>間違い</div></div>
-    <div class="meta"><span class="tag">${q.cat}</span><span>第${cur + 1}問 ・ ${label(cur)}</span><span>${tn}</span></div>
+    <div class="meta"><span class="tag">${q.cat}</span><span>第${cur + 1}問 ・ ${label(day)}(${cur % PER_DAY + 1}/${dayRange(day).length})</span><span>${tn}</span></div>
     <div class="card"><p class="q">${esc(q.q)}</p>`;
   q.c.forEach((c, i) => {
     let cls = "";
@@ -117,12 +131,18 @@ function renderList() {
   const t = todayIdx();
   let h = `<div class="filter">${[["all", "すべて"], ["ng", "間違い"], ["todo", "未回答"]].map(([k, n]) =>
     `<button data-f="${k}" class="${filter === k ? "on" : ""}">${n}</button>`).join("")}</div><div class="card list">`;
+  let lastDay = -1;
   QUESTIONS.forEach((q, i) => {
-    const r = store[i];
+    const r = store[i], day = dayOf(i);
     if (filter === "ng" && !(r && !r.ok)) return;
     if (filter === "todo" && r) return;
-    h += `<div class="row ${i > t ? "future" : ""}" data-i="${i}">
-      <span class="d">${label(i)}${i === t ? " ★" : ""}</span>
+    if (day !== lastDay) {
+      lastDay = day;
+      const done = dayRange(day).filter(j => store[j]).length;
+      h += `<div class="day" ${day === t ? 'id="today"' : ""}>${label(day)}${day === t ? " ★今日" : ""}(${done}/${dayRange(day).length}回答)</div>`;
+    }
+    h += `<div class="row ${day > t ? "future" : ""}" data-i="${i}">
+      <span class="d">第${i + 1}問</span>
       <span class="t">[${q.cat}] ${esc(q.q.split("\n")[0])}</span>
       <span class="s">${r ? (r.ok ? "⭕" : "❌") : "・"}</span></div>`;
   });
@@ -141,6 +161,9 @@ function setView(v) {
   toggle.textContent = v === "q" ? "問題一覧" : "問題に戻る";
   v === "q" ? renderQ() : renderList();
   window.scrollTo(0, 0);
+  // 一覧は330問あるので、今日の位置まで移動する
+  const today = v === "list" && filter === "all" && document.getElementById("today");
+  if (today) window.scrollTo(0, today.offsetTop - 60);
 }
 toggle.onclick = () => setView(view === "q" ? "list" : "q");
 setView("q");
