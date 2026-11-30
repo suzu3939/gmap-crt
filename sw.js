@@ -1,6 +1,6 @@
 // オフライン対応(地下鉄などの電波が悪い場所でも解けるように)
-const CACHE = "gmapcrt-v3";
-const FILES = ["./", "index.html", "questions.js", "manifest.json", "icon.svg"];
+const CACHE = "gmapcrt-v4";
+const FILES = ["./", "index.html", "questions.js", "memo.js", "manifest.json", "icon.svg"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
   self.skipWaiting();

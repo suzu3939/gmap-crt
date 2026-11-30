@@ -45,12 +45,33 @@ main{max-width:640px;margin:0 auto;padding:16px}
 .filter button{flex:1;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px}
 .filter button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .note{color:var(--sub);font-size:13px;margin-top:16px;text-align:center}
+#memo{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;flex-direction:column;background:var(--card);color:var(--text);border-top:2px solid var(--accent);padding-bottom:env(safe-area-inset-bottom);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#memo[hidden],#memoOpen[hidden]{display:none}
+#memo .tools{display:flex;gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}
+#memo .tools span{margin-right:auto;font-size:14px;color:var(--sub)}
+#memo button{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;font-size:14px}
+#memo button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+#memo canvas{flex:1;width:100%;min-height:0;touch-action:none;background-image:radial-gradient(var(--line) 1px,transparent 1.5px);background-size:24px 24px}
+#memoOpen{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:15px}
 </style>
 </head>
 <body>
 <header><h1>GMAP-CRT 毎日12問</h1><button id="toggle">問題一覧</button></header>
 <main id="app"></main>
+<section id="memo" aria-label="手書きメモ" hidden>
+  <div class="tools"><span>メモ</span>
+    <button data-act="eraser">消しゴム</button>
+    <button data-act="undo">戻す</button>
+    <button data-act="clear">全消し</button>
+    <button data-act="finger">指でも書く</button>
+    <button data-act="size">高さ</button>
+    <button data-act="close">閉じる</button>
+  </div>
+  <canvas></canvas>
+</section>
+<button id="memoOpen" hidden>✏️ メモ</button>
 <script src="questions.js"></script>
+<script src="memo.js"></script>
 <script>
 const KEY = "gmapcrt.v3";
 let store = {};
@@ -124,6 +145,7 @@ function renderQ() {
     <button id="prev" ${cur === 0 ? "disabled" : ""}>← 前へ</button>
     <button id="next" class="primary" ${cur === QUESTIONS.length - 1 ? "disabled" : ""}>次へ →</button></div>`;
   app.innerHTML = h;
+  if (window.memo) window.memo.show(cur);
   app.querySelectorAll(".choice").forEach(b => b.onclick = () => {
     const pick = +b.dataset.i;
     store[cur] = { pick, ok: pick === q.a, at: ymd(new Date()) };
@@ -168,6 +190,7 @@ function setView(v) {
   view = v;
   toggle.textContent = v === "q" ? "問題一覧" : "問題に戻る";
   v === "q" ? renderQ() : renderList();
+  if (window.memo) window.memo.setVisible(v === "q");
   window.scrollTo(0, 0);
   // 一覧は問題数が多いので、今日の位置まで移動する
   const today = v === "list" && filter === "all" && document.getElementById("today");
